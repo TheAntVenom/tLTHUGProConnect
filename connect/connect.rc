@@ -1,0 +1,58 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP ICON "app.ico"
+1 RT_MANIFEST "app.manifest"
+
+IDR_DLL RCDATA "..\\build\\dinput8.dll"
+
+IDD_MAIN DIALOGEX 0, 0, 250, 144
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "tLTHUGPro Connect"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "Custom server address (leave blank to use play.thug.pro):", -1, 10, 10, 230, 10
+    EDITTEXT        IDC_SERVER, 10, 22, 230, 14, ES_AUTOHSCROLL
+    LTEXT           "", IDC_STATUS, 10, 42, 230, 34
+    AUTOCHECKBOX    "Check this box if you use a custom dinput8.dll (must load .asi files)", IDC_ASI, 10, 82, 232, 10
+    AUTOCHECKBOX    "Skip the THUG Pro launcher and start THUGPro.exe directly", IDC_DIRECT, 10, 96, 232, 10
+    PUSHBUTTON      "Game file...", IDC_FOLDER, 10, 118, 60, 16
+    PUSHBUTTON      "Remove from PC", IDC_REMOVE, 74, 118, 62, 16
+    DEFPUSHBUTTON   "Play", IDOK, 144, 118, 46, 16
+    PUSHBUTTON      "Quit", IDCANCEL, 194, 118, 46, 16
+END
+
+IDD_RUNNING DIALOGEX 0, 0, 230, 84
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "tLTHUGPro Connect"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "", IDC_RUNSTATUS, 10, 10, 210, 48
+    DEFPUSHBUTTON   "Close", IDCANCEL, 174, 62, 46, 16
+END
+
+IDD_CHOOSE DIALOGEX 0, 0, 200, 76
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "tLTHUGPro Connect"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "Which game are you playing?", -1, 10, 10, 180, 10
+    PUSHBUTTON      "THUG Pro", IDC_THUGPRO, 10, 26, 85, 24
+    PUSHBUTTON      "reTHAWed", IDC_RETHAWED, 105, 26, 85, 24
+    LTEXT           "Hold Shift while clicking a game for more settings.", -1, 10, 58, 180, 10
+END
+
+IDD_BOX DIALOGEX 0, 0, 250, 62
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "tLTHUGPro Connect"
+FONT 9, "Segoe UI"
+BEGIN
+    ICON            "", IDC_BOXICON, 10, 10, 20, 20
+    LTEXT           "", IDC_BOXTEXT, 38, 10, 202, 20, SS_NOPREFIX
+    DEFPUSHBUTTON   "Yes", IDOK, 144, 38, 46, 16
+    PUSHBUTTON      "No", IDCANCEL, 194, 38, 46, 16
+END
