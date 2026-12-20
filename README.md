@@ -1,60 +1,102 @@
+<div align="center">
+
+<img src="images/logo.png" width="110" alt="tLT logo">
+
 # tLTHUGPro Connect
 
-Play **THUG Pro** and **reTHAWed** online again.
+**Play THUG Pro and reTHAWed online again.**
 
-Both mods relied on OpenSpy for online play. This small Windows app starts your game and connects it to a replacement server instead. You don't need to edit any system files or set anything up on your router.
+![Windows](https://img.shields.io/badge/Windows-app-1f6feb?style=flat-square)
+![THUG Pro](https://img.shields.io/badge/THUG_Pro-supported-2ea043?style=flat-square)
+![reTHAWed](https://img.shields.io/badge/reTHAWed-supported-2ea043?style=flat-square)
 
-## How to use it
+### [⬇️ Download the latest version](../../releases/latest)
 
-1. Install THUG Pro or reTHAWed as usual.
-2. Download `tLTHUGPro.Connect.exe` from the [Releases](../../releases) page. It can go anywhere.
-3. Open it and click the game you want to play.
+<img src="images/connect.png" width="350" alt="Connect asking which game you're playing: THUG Pro or reTHAWed">
+
+</div>
+
+Both mods relied on OpenSpy for online play. This small Windows app starts your game and connects it to a replacement server instead. There are no system files to edit and nothing to set up on your router.
+
+## 🛹 How to play
+
+1. Install **THUG Pro** or **reTHAWed** as usual.
+2. Download **`tLTHUGPro.Connect.exe`** from [Releases](../../releases/latest) and put it anywhere you like.
+3. Open it and click your game.
 4. **reTHAWed only:** in the online menu, set the server to **OpenSpy**.
 
-Keep the Connect window open while you play. It cleans up after the game closes.
+> [!IMPORTANT]
+> Always start your game through Connect, and keep its window open while you play. If you start the game the normal way, it won't reach the server.
 
-Always start your game through Connect. If you start the game the normal way, it won't reach the server.
+<details>
+<summary><b>⚙️ More settings</b></summary>
 
-### More settings
+<br>
 
 Hold **Shift** while clicking a game to:
 
 - use a different server address
 - pick the game file yourself, including custom builds
 - skip the THUG Pro launcher
-- use it alongside your own `dinput8.dll`, if that file loads `.asi` plugins
+- use Connect alongside your own `dinput8.dll`, if that file loads `.asi` plugins
 
-## What the server does
+</details>
 
-**It hides players' IP addresses from each other.** Games are relayed through the server, so hosts and players only ever see the server's address.
+## 🛡️ What the server does for you
 
-**It makes known attacks on these games much harder.** The games were made in the mid-2000s and trust whatever other players send them. The server looks at game traffic on its way through and stops custom parks, skaters and messages that are known to be dangerous, or that look malformed, before they reach you.
+| | |
+|---|---|
+| **Hides your IP address** | Games are relayed through the server, so hosts and players only ever see the server's address. |
+| **Makes known attacks much harder** | These games trust whatever other players send them. The server stops custom parks, skaters and messages that are known to be dangerous, or that look malformed, before they reach you. |
 
 We keep the details vague on purpose, because anyone playing without this protection is still at risk.
 
-## What it can't do
+## ⚠️ What it can't do
 
-- **It can't promise complete safety.** We've fixed the problems we know about, but these are old games and there may be others.
-- **It only protects games played through this server.** Games on other servers or networks aren't covered.
-- **It can't check files on your own PC.** Only open parks, skaters and mods from people you trust.
-- **It can't stop cheating.** THUG Pro's "Allow Script Mods" option lets players with modified scripts join your game. Their mods aren't sent to you, and the server's checks work the same either way, but leave it off if you want a fair game.
+- **Promise complete safety.** We've fixed the problems we know about, but these are old games and there may be others.
+- **Protect games played elsewhere.** Other servers and networks aren't covered.
+- **Check files on your own PC.** Only open parks, skaters and mods from people you trust.
+- **Stop cheating.** See the note below.
 
-## What Connect changes on your PC
+> [!NOTE]
+> THUG Pro's **Allow Script Mods** option lets players with modified scripts join your game. Their mods aren't sent to you, and the server's checks work the same either way, but leave it off if you want a fair game.
 
-- It puts one small file, `dinput8.dll`, in your game folder while you play, and removes it when the game closes. If you use an ASI loader, the file goes in the `scripts` folder instead.
-- That file points the game's OpenSpy lookups at the new server. It only affects the game Connect started.
-- Your settings are saved in `%APPDATA%\tLTHUGProConnect`.
-- A small troubleshooting log is kept at `%TEMP%\thugpro-clan.log`.
+## 💻 What it changes on your PC
 
-It doesn't change your hosts file or the game's own files. It never replaces a `dinput8.dll` from another mod.
+| What | Where | When it goes away |
+|---|---|---|
+| One small file, `dinput8.dll` | Your game folder (or `scripts`, if you use an ASI loader) | When the game closes |
+| Your settings | `%APPDATA%\tLTHUGProConnect` | When you click **Remove from PC** |
+| A small troubleshooting log | `%TEMP%\thugpro-clan.log` | When you delete it |
 
-To remove it, hold Shift while clicking a game, choose **Remove from PC**, then delete the app and the log file.
+The file points the game's OpenSpy lookups at the new server, and only affects the game Connect started. Connect doesn't change your hosts file or the game's own files, and it never replaces a `dinput8.dll` from another mod.
 
-## Windows warnings
+<details>
+<summary><b>🧹 How to remove it</b></summary>
 
-The app isn't signed, so Windows may say it's from an unknown publisher. Some antivirus programs may also be suspicious of it, because it adds a file to a game's folder. If you'd rather not trust the download, all of the code is here and you can build it yourself.
+<br>
 
-## Building it
+1. Open Connect and hold **Shift** while clicking a game.
+2. Choose **Remove from PC**.
+3. Delete the app and the log file.
+
+</details>
+
+<details>
+<summary><b>❓ Why does Windows warn me about it?</b></summary>
+
+<br>
+
+The app isn't signed, so Windows may say it's from an unknown publisher. Some antivirus programs may also be suspicious of it, because it adds a file to a game's folder.
+
+If you'd rather not trust the download, all of the code is here and you can build it yourself.
+
+</details>
+
+<details>
+<summary><b>🔧 Building it yourself</b></summary>
+
+<br>
 
 You need the Visual Studio Build Tools with the C++ desktop tools. Run:
 
@@ -64,8 +106,18 @@ build.bat
 
 The app ends up in `build\tLTHUGPro Connect.exe`.
 
-## Good to know
+</details>
 
-This is a stopgap, meant to keep people playing until something more permanent comes along. It was built with a lot of help from AI.
+---
 
-It's a fan project, not connected to Activision, Neversoft, OpenSpy, or the THUG Pro and reTHAWed teams. You need your own copy of the games and mods.
+<div align="center">
+<sub>
+
+This is a stopgap, meant to keep people playing until something more permanent comes along.<br>
+It was built with a lot of help from AI.
+
+A fan project, not connected to Activision, Neversoft, OpenSpy, or the THUG Pro and reTHAWed teams.<br>
+You need your own copy of the games and mods.
+
+</sub>
+</div>
