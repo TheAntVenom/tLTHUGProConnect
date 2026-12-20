@@ -16,6 +16,8 @@
 
 </div>
 
+<br>
+
 Both mods relied on OpenSpy for online play. This small Windows app starts your game and connects it to a replacement server instead. There are no system files to edit and nothing to set up on your router.
 
 ## 🛹 How to play
@@ -44,7 +46,7 @@ Hold **Shift** while clicking a game to:
 
 ## 🛡️ What the server does for you
 
-| | |
+| Protection | How it works |
 |---|---|
 | **Hides your IP address** | Games are relayed through the server, so hosts and players only ever see the server's address. |
 | **Makes known attacks much harder** | These games trust whatever other players send them. The server stops custom parks, skaters and messages that are known to be dangerous, or that look malformed, before they reach you. |
