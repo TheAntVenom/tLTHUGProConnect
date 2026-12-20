@@ -118,13 +118,13 @@ The code is under the [MIT license](LICENSE). **The tLT name and logo aren't:** 
 ---
 
 <div align="center">
-<sub>
 
-This is a stopgap, meant to keep people playing until something more permanent comes along.<br>
+This is a stopgap, meant to keep people playing until something more permanent comes along.
+
 It was built with a lot of help from AI.
 
-A fan project, not connected to Activision, Neversoft, OpenSpy, or the THUG Pro and reTHAWed teams.<br>
+A fan project, not connected to Activision, Neversoft, OpenSpy, or the THUG Pro and reTHAWed teams.
+
 You need your own copy of the games and mods.
 
-</sub>
 </div>
