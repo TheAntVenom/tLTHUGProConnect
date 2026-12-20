@@ -11,6 +11,6 @@ cl /nologo /O2 /W3 /MT /GS /LD redirect\dinput8.c /Fobuild\ /Fe:build\dinput8.dl
 cl /nologo /O2 /W3 /MT tests\test_redirect.c /Fobuild\ /Fe:build\test_redirect.exe /link ws2_32.lib || exit /b 1
 if exist connect\connect.c (
   rc /nologo /fo build\connect.res connect\connect.rc || exit /b 1
-  cl /nologo /O2 /W3 /MT connect\connect.c build\connect.res /Fobuild\ /Fe:"build\tLTHUGPro Connect.exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /MANIFEST:NO user32.lib gdi32.lib uxtheme.lib dwmapi.lib comdlg32.lib shell32.lib ws2_32.lib winhttp.lib || exit /b 1
+  cl /nologo /O2 /W3 /MT connect\connect.c build\connect.res /Fobuild\ /Fe:"build\tLTHUGProConnect.exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /MANIFEST:NO user32.lib gdi32.lib uxtheme.lib dwmapi.lib comdlg32.lib shell32.lib ws2_32.lib winhttp.lib || exit /b 1
 )
 echo BUILD OK

@@ -23,7 +23,7 @@ Both mods relied on OpenSpy for online play. This small Windows app starts your 
 ## 🛹 How to play
 
 1. Install **THUG Pro** or **reTHAWed** as usual.
-2. Download **`tLTHUGPro.Connect.exe`** from [Releases](../../releases/latest) and put it anywhere you like.
+2. Download **`tLTHUGProConnect.exe`** from [Releases](../../releases/latest) and put it anywhere you like.
 3. Open it and click your game.
 4. **reTHAWed only:** in the online menu, set the server to **OpenSpy**.
 
@@ -107,7 +107,7 @@ You need the Visual Studio Build Tools with the C++ desktop tools. Run:
 build.bat
 ```
 
-The app ends up in `build\tLTHUGPro Connect.exe`.
+The app ends up in `build\tLTHUGProConnect.exe`.
 
 </details>
 
