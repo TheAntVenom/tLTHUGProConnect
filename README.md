@@ -52,6 +52,13 @@ Hold **Shift** while clicking a game to:
 | **Hides your IP address** | Games are relayed through the server, so hosts and players only ever see the server's address. |
 | **Makes known attacks much harder** | These games trust whatever other players send them. The server stops custom parks, skaters and messages that are known to be dangerous, or that look malformed, before they reach you. |
 
+## 💬 Chat commands
+
+Type **`/help`** in a lobby or a game to see what you can do, like checking your ping, blocking a player, or turning chat off. Other players can't see your commands or the replies.
+
+> [!NOTE]
+> In a game, commands only work while someone else is in it.
+
 ## ⚠️ What it can't do
 
 - **Promise complete safety.** We've fixed the problems we know about, but these are old games and there may be others.
