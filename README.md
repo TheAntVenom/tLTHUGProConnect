@@ -113,7 +113,7 @@ The app ends up in `build\tLTHUGPro Connect.exe`.
 
 ## 📄 License
 
-The code is under the [MIT license](LICENSE). **The tLT logo isn't:** it's used here with permission and belongs to its owner. If you share your own version, please use your own icon. [Details](LOGO.md)
+The code is under the [MIT license](LICENSE). **The tLT name and logo aren't:** they belong to the tLT group and are used here with permission. If you share your own version, give it a different name and icon. [Details](NAME-AND-LOGO.md)
 
 ---
 
