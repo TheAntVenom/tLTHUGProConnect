@@ -1,6 +1,6 @@
 # The tLT name and logo aren't covered by the MIT license
 
-The MIT license in [LICENSE](LICENSE) covers this project's code. It does **not** cover the name "tLT" or the tLT logo. Both belong to the tLT group and are used here with permission. This project doesn't give you any rights to them.
+The MIT license in [LICENSE](LICENSE) covers this project's code. It does **not** cover the name "tLT", "theLineTub", or the tLT logo. Both belong to the tLT group and are used here with permission. This project doesn't give you any rights to them.
 
 You're welcome to use and change the code. If you share your own version, please:
 
