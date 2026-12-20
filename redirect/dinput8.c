@@ -40,7 +40,7 @@ static void logmsg(const char *fmt, ...)
     FILE *f;
     if (!n)
         return;
-    strcat_s(path, sizeof(path), "thugpro-clan.log");
+    strcat_s(path, sizeof(path), "tLTHUGProConnect.log");
     GetLocalTime(&t);
     va_start(ap, fmt);
     vsnprintf(line, sizeof(line), fmt, ap);

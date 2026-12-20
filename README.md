@@ -41,6 +41,7 @@ Hold **Shift** while clicking a game to:
 - pick the game file yourself, including custom builds
 - skip the THUG Pro launcher
 - use Connect alongside your own `dinput8.dll`, if that file loads `.asi` plugins
+- turn off the check for new versions
 
 </details>
 
@@ -50,8 +51,6 @@ Hold **Shift** while clicking a game to:
 |---|---|
 | **Hides your IP address** | Games are relayed through the server, so hosts and players only ever see the server's address. |
 | **Makes known attacks much harder** | These games trust whatever other players send them. The server stops custom parks, skaters and messages that are known to be dangerous, or that look malformed, before they reach you. |
-
-We keep the details vague on purpose, because anyone playing without this protection is still at risk.
 
 ## ⚠️ What it can't do
 
@@ -69,9 +68,11 @@ We keep the details vague on purpose, because anyone playing without this protec
 |---|---|---|
 | One small file, `dinput8.dll` | Your game folder (or `scripts`, if you use an ASI loader) | When the game closes |
 | Your settings | `%APPDATA%\tLTHUGProConnect` | When you click **Remove from PC** |
-| A small troubleshooting log | `%TEMP%\thugpro-clan.log` | When you delete it |
+| A small troubleshooting log | `%TEMP%\tLTHUGProConnect.log` | When you click **Remove from PC** |
 
 The file points the game's OpenSpy lookups at the new server, and only affects the game Connect started. Connect doesn't change your hosts file or the game's own files, and it never replaces a `dinput8.dll` from another mod.
+
+When Connect starts, it asks GitHub whether there's a newer version. If there is, a button appears that opens the download page. It never downloads or installs anything by itself, and you can turn the check off in the settings.
 
 <details>
 <summary><b>🧹 How to remove it</b></summary>
@@ -80,7 +81,7 @@ The file points the game's OpenSpy lookups at the new server, and only affects t
 
 1. Open Connect and hold **Shift** while clicking a game.
 2. Choose **Remove from PC**.
-3. Delete the app and the log file.
+3. Delete the app.
 
 </details>
 
@@ -109,6 +110,10 @@ build.bat
 The app ends up in `build\tLTHUGPro Connect.exe`.
 
 </details>
+
+## 📄 License
+
+The code is under the [MIT license](LICENSE). **The tLT logo isn't:** it's used here with permission and belongs to its owner. If you share your own version, please use your own icon. [Details](LOGO.md)
 
 ---
 

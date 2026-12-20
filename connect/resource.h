@@ -15,3 +15,9 @@
 #define IDC_BOXTEXT 1009
 #define IDC_BOXICON 1010
 #define IDC_DIRECT 1011
+#define IDC_CHECKNEW 1012
+#define IDC_NEWVERSION 1013
+
+/* This version. Change both lines, and tag the release on GitHub the same way ("v1.0.0"). */
+#define VERSION_NUMBERS 1,0,0,0
+#define VERSION_TEXT "1.0.0"

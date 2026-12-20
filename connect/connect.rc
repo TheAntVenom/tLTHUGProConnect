@@ -6,7 +6,28 @@ IDI_APP ICON "app.ico"
 
 IDR_DLL RCDATA "..\\build\\dinput8.dll"
 
-IDD_MAIN DIALOGEX 0, 0, 250, 144
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "tLTHUGPro Connect"
+            VALUE "ProductName", "tLTHUGPro Connect"
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "ProductVersion", VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
+
+IDD_MAIN DIALOGEX 0, 0, 250, 158
 STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "tLTHUGPro Connect"
@@ -16,11 +37,12 @@ BEGIN
     EDITTEXT        IDC_SERVER, 10, 22, 230, 14, ES_AUTOHSCROLL
     LTEXT           "", IDC_STATUS, 10, 42, 230, 34
     AUTOCHECKBOX    "Check this box if you use a custom dinput8.dll (must load .asi files)", IDC_ASI, 10, 82, 232, 10
-    AUTOCHECKBOX    "Skip the THUG Pro launcher and start THUGPro.exe directly", IDC_DIRECT, 10, 96, 232, 10
-    PUSHBUTTON      "Game file...", IDC_FOLDER, 10, 118, 60, 16
-    PUSHBUTTON      "Remove from PC", IDC_REMOVE, 74, 118, 62, 16
-    DEFPUSHBUTTON   "Play", IDOK, 144, 118, 46, 16
-    PUSHBUTTON      "Quit", IDCANCEL, 194, 118, 46, 16
+    AUTOCHECKBOX    "Check GitHub for a new version when this app starts", IDC_CHECKNEW, 10, 96, 232, 10
+    AUTOCHECKBOX    "Skip the THUG Pro launcher and start THUGPro.exe directly", IDC_DIRECT, 10, 110, 232, 10
+    PUSHBUTTON      "Game file...", IDC_FOLDER, 10, 132, 60, 16
+    PUSHBUTTON      "Remove from PC", IDC_REMOVE, 74, 132, 62, 16
+    DEFPUSHBUTTON   "Play", IDOK, 144, 132, 46, 16
+    PUSHBUTTON      "Quit", IDCANCEL, 194, 132, 46, 16
 END
 
 IDD_RUNNING DIALOGEX 0, 0, 230, 84
@@ -30,6 +52,7 @@ CAPTION "tLTHUGPro Connect"
 FONT 9, "Segoe UI"
 BEGIN
     LTEXT           "", IDC_RUNSTATUS, 10, 10, 210, 48
+    PUSHBUTTON      "", IDC_NEWVERSION, 10, 62, 156, 16, NOT WS_VISIBLE
     DEFPUSHBUTTON   "Close", IDCANCEL, 174, 62, 46, 16
 END
 
@@ -43,6 +66,7 @@ BEGIN
     PUSHBUTTON      "THUG Pro", IDC_THUGPRO, 10, 26, 85, 24
     PUSHBUTTON      "reTHAWed", IDC_RETHAWED, 105, 26, 85, 24
     LTEXT           "Hold Shift while clicking a game for more settings.", -1, 10, 58, 180, 10
+    PUSHBUTTON      "", IDC_NEWVERSION, 10, 74, 180, 16, NOT WS_VISIBLE
 END
 
 IDD_BOX DIALOGEX 0, 0, 250, 62

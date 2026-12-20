@@ -8,6 +8,9 @@
  * %APPDATA%\tLTHUGProConnect\settings.ini; "Remove from PC" deletes those and
  * any DLL left behind.
  *
+ * At start it asks GitHub for the number of the latest release, unless that's
+ * turned off. It never downloads anything: it only offers to open the page.
+ *
  * The DLL only redirects *.openspy.net, so in reTHAWed it takes over the
  * "OpenSpy" server option and leaves its other server options alone.
  */
@@ -23,6 +26,8 @@
 #include <tlhelp32.h>
 #include <uxtheme.h>
 #include <dwmapi.h>
+#include <winhttp.h>
+#include <stdio.h>
 #include <wchar.h>
 #include "resource.h"
 
@@ -31,6 +36,14 @@
 /* Server used unless the player enters another one. Always a name, never an address:
    the name can be pointed at a new server without anyone needing a new version. */
 #define DEFAULT_SERVER L"play.thug.pro"
+
+#define PROJECT L"TheAntVenom/tLTHUGProConnect"
+#define RELEASE_PAGE L"https://github.com/" PROJECT L"/releases/latest"
+#ifndef UPDATE_HOST /* a test build asks a server on this PC instead */
+#define UPDATE_HOST L"api.github.com"
+#define UPDATE_PORT INTERNET_DEFAULT_HTTPS_PORT
+#define UPDATE_FLAGS WINHTTP_FLAG_SECURE
+#endif
 
 typedef struct {
     const wchar_t *name;      /* shown to the player */
@@ -68,6 +81,7 @@ static int g_cleaned;
 static int g_asi;
 /* THUG Pro's launcher doesn't get along with every custom build of the game: start the game itself. */
 static int g_direct;
+static int g_checknew = 1;            /* look for a new version at start */
 #define ASI_DIR L"scripts"
 #define ASI_NAME L"scripts\\tLTHUGProConnect.asi"
 
@@ -299,6 +313,102 @@ static int box(HWND owner, const wchar_t *text, UINT flags)
     return flags & MB_YESNO ? (r == IDOK ? IDYES : IDNO) : IDOK;
 }
 
+/* ---------- new versions ---------- */
+#define WM_NEWVERSION (WM_APP + 1)
+static wchar_t g_newversion[80];      /* text for the button; written once, before g_isnew is set */
+static volatile LONG g_isnew;
+static HWND volatile g_window;        /* the main menu or the "playing" window, while open */
+
+/* Is the release named in GitHub's answer newer than this one? Only its three numbers are used. */
+static int newer_version(const char *answer, int v[3])
+{
+    int mine[3], i, n;
+    const char *p = strstr(answer, "\"tag_name\"");
+    if (!p)
+        return 0;
+    p += 10;
+    while (*p == ' ' || *p == ':')
+        p++;
+    if (*p++ != '"')
+        return 0;
+    if (*p == 'v')
+        p++;
+    n = 0;
+    if (sscanf_s(p, "%4d.%4d.%4d%n", &v[0], &v[1], &v[2], &n) != 3 || !n || p[n] != '"')
+        return 0;
+    if (v[0] < 0 || v[1] < 0 || v[2] < 0 || sscanf_s(VERSION_TEXT, "%d.%d.%d", &mine[0], &mine[1], &mine[2]) != 3)
+        return 0;
+    for (i = 0; i < 3; i++)
+        if (v[i] != mine[i])
+            return v[i] > mine[i];
+    return 0;
+}
+
+/* Runs beside the windows, so nothing waits for it. Whatever goes wrong, the player isn't bothered. */
+static DWORD WINAPI look_for_new_version(LPVOID unused)
+{
+    static char answer[65536];
+    DWORD status = 0, size = sizeof(status), got, have = 0;
+    HINTERNET net, site = NULL, ask = NULL;
+    int v[3];
+    (void)unused;
+    net = WinHttpOpen(L"tLTHUGProConnect", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                      WINHTTP_NO_PROXY_BYPASS, 0);
+    if (net) {
+        DWORD tls = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+        WinHttpSetOption(net, WINHTTP_OPTION_SECURE_PROTOCOLS, &tls, sizeof(tls));
+        WinHttpSetTimeouts(net, 5000, 5000, 5000, 5000);
+        site = WinHttpConnect(net, UPDATE_HOST, UPDATE_PORT, 0);
+    }
+    if (site)
+        ask = WinHttpOpenRequest(site, L"GET", L"/repos/" PROJECT L"/releases/latest", NULL, WINHTTP_NO_REFERER,
+                                 WINHTTP_DEFAULT_ACCEPT_TYPES, UPDATE_FLAGS);
+    if (ask && WinHttpSendRequest(ask, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(ask, NULL) &&
+        WinHttpQueryHeaders(ask, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                            &status, &size, WINHTTP_NO_HEADER_INDEX) && status == 200) {
+        while (have < sizeof(answer) - 1 && WinHttpReadData(ask, answer + have, sizeof(answer) - 1 - have, &got) && got)
+            have += got;
+        answer[have] = 0;
+        if (newer_version(answer, v)) {
+            HWND w;
+            swprintf(g_newversion, 80, L"Version %d.%d.%d is out: open the download page", v[0], v[1], v[2]);
+            InterlockedExchange(&g_isnew, 1);
+            w = g_window;
+            if (w)
+                PostMessageW(w, WM_NEWVERSION, 0, 0);
+        }
+    }
+    if (ask)
+        WinHttpCloseHandle(ask);
+    if (site)
+        WinHttpCloseHandle(site);
+    if (net)
+        WinHttpCloseHandle(net);
+    return 0;
+}
+
+/* Shows the button once there is something to show. The main menu is made taller for it. */
+static void show_new_version(HWND dlg, int grow)
+{
+    HWND b = GetDlgItem(dlg, IDC_NEWVERSION);
+    RECT r = {0, 0, 0, 24}, w;
+    if (!g_isnew || !g_checknew || (GetWindowLongW(b, GWL_STYLE) & WS_VISIBLE))
+        return;
+    SetWindowTextW(b, g_newversion);
+    ShowWindow(b, SW_SHOWNA);
+    if (grow) {
+        MapDialogRect(dlg, &r);
+        GetWindowRect(dlg, &w);
+        SetWindowPos(dlg, NULL, 0, 0, w.right - w.left, w.bottom - w.top + r.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+static void open_release_page(HWND dlg)
+{
+    ShellExecuteW(dlg, L"open", RELEASE_PAGE, NULL, NULL, SW_SHOWNORMAL);
+}
+
 /* ---------- settings ---------- */
 static void load_settings(void)
 {
@@ -309,6 +419,19 @@ static void load_settings(void)
     /* Only an address the player entered is kept. Older versions always wrote "server", also for
        the built-in one, which has moved since: that entry is no longer read. */
     GetPrivateProfileStringW(L"clan", L"customserver", L"", g_server, 256, g_settings);
+}
+
+/* The redirect DLL's troubleshooting log, also under the name it had at first. */
+static void remove_logs(void)
+{
+    wchar_t temp[MAX_PATH], p[MAX_PATH + 32];
+    DWORD n = GetTempPathW(MAX_PATH, temp);
+    if (!n || n >= MAX_PATH)
+        return;
+    swprintf(p, MAX_PATH + 32, L"%stLTHUGProConnect.log", temp);
+    DeleteFileW(p);
+    swprintf(p, MAX_PATH + 32, L"%sthugpro-clan.log", temp);
+    DeleteFileW(p);
 }
 
 static int last_game(void)
@@ -355,6 +478,7 @@ static void save_settings(void)
     WritePrivateProfileStringW(L"clan", L"lastgame", g_game == &GAMES[1] ? L"1" : L"0", g_settings);
     WritePrivateProfileStringW(L"clan", g_game->asi_key, g_asi ? L"1" : L"0", g_settings);
     WritePrivateProfileStringW(L"clan", L"skiplauncher", g_direct ? L"1" : L"0", g_settings);
+    WritePrivateProfileStringW(L"clan", L"checknew", g_checknew ? L"1" : L"0", g_settings);
 }
 
 /* Is this one of the files the game normally comes with? */
@@ -592,9 +716,20 @@ static INT_PTR CALLBACK choose_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         dress(dlg);
         SetFocus(GetDlgItem(dlg, lp == 1 ? IDC_RETHAWED : IDC_THUGPRO));
         SendMessageW(dlg, DM_SETDEFID, lp == 1 ? IDC_RETHAWED : IDC_THUGPRO, 0);
+        g_window = dlg;
+        show_new_version(dlg, 1);
         return FALSE; /* focus set above */
+    case WM_NEWVERSION:
+        show_new_version(dlg, 1);
+        return TRUE;
+    case WM_DESTROY:
+        g_window = NULL;
+        return FALSE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case IDC_NEWVERSION:
+            open_release_page(dlg);
+            return TRUE;
         case IDC_THUGPRO:
             g_change |= shift_down();
             EndDialog(dlg, 0);
@@ -653,12 +788,22 @@ static INT_PTR CALLBACK run_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                  g_server, g_game->tip, g_game->name);
         SetDlgItemTextW(dlg, IDC_RUNSTATUS, s);
         SetTimer(dlg, TIMER_ID, 2000, NULL);
+        g_window = dlg;
+        show_new_version(dlg, 0);
         return TRUE;
+    case WM_NEWVERSION:
+        show_new_version(dlg, 0);
+        return TRUE;
+    case WM_DESTROY:
+        g_window = NULL;
+        return FALSE;
     case WM_TIMER:
         if (!still_playing())
             finish(dlg);
         return TRUE;
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_NEWVERSION)
+            open_release_page(dlg);
         if (LOWORD(wp) == IDCANCEL || LOWORD(wp) == IDOK) {
             if (!g_cleaned && still_playing()) {
                 swprintf(s, 500,
@@ -696,6 +841,7 @@ static void read_boxes(HWND dlg)
 {
     g_asi = IsDlgButtonChecked(dlg, IDC_ASI) == BST_CHECKED;
     g_direct = IsDlgButtonChecked(dlg, IDC_DIRECT) == BST_CHECKED;
+    g_checknew = IsDlgButtonChecked(dlg, IDC_CHECKNEW) == BST_CHECKED;
 }
 
 static INT_PTR CALLBACK dlg_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -711,6 +857,7 @@ static INT_PTR CALLBACK dlg_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SendDlgItemMessageW(dlg, IDC_SERVER, EM_LIMITTEXT, 253, 0);
         CheckDlgButton(dlg, IDC_ASI, g_asi ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(dlg, IDC_DIRECT, g_direct ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(dlg, IDC_CHECKNEW, g_checknew ? BST_CHECKED : BST_UNCHECKED);
         ShowWindow(GetDlgItem(dlg, IDC_DIRECT), g_game->launch[1] ? SW_SHOW : SW_HIDE); /* reTHAWed has no launcher */
         show_status(dlg);
         return TRUE;
@@ -724,7 +871,7 @@ static INT_PTR CALLBACK dlg_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (box(dlg,
                             L"Remove tLTHUGPro Connect's files from this PC?\n\n"
                             L"This deletes the redirect DLL from your game folders (if one was left behind) and "
-                            L"tLTHUGPro Connect's saved settings. You can then delete this program itself.", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                            L"tLTHUGPro Connect's saved settings and log. You can then delete this program itself.", MB_YESNO | MB_ICONQUESTION) == IDYES) {
                 int ok = 1, i;
                 const GAME *keep = g_game;
                 wchar_t keepdir[MAX_PATH], keepexe[MAX_PATH];
@@ -738,6 +885,7 @@ static INT_PTR CALLBACK dlg_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 g_game = keep;
                 wcscpy_s(g_gamedir, MAX_PATH, keepdir);
                 wcscpy_s(g_exe, MAX_PATH, keepexe);
+                remove_logs();
                 DeleteFileW(g_settings);
                 RemoveDirectoryW(g_settings_dir);
                 box(dlg, ok ? L"Done. Nothing of tLTHUGPro Connect is left on this PC except this program file."
@@ -823,6 +971,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmdline, int show)
     if (!g_server[0])
         wcscpy_s(g_server, 256, DEFAULT_SERVER);
     g_direct = GetPrivateProfileIntW(L"clan", L"skiplauncher", 0, g_settings) == 1;
+    g_checknew = GetPrivateProfileIntW(L"clan", L"checknew", 1, g_settings) != 0;
+    if (g_checknew) {
+        HANDLE t = CreateThread(NULL, 0, look_for_new_version, NULL, 0, NULL);
+        if (t)
+            CloseHandle(t);
+    }
 
     choice = DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_CHOOSE), NULL, choose_proc, last_game());
     if (choice != 0 && choice != 1)
