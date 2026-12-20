@@ -7,7 +7,7 @@ Both mods relied on OpenSpy for online play. This small Windows app starts your 
 ## How to use it
 
 1. Install THUG Pro or reTHAWed as usual.
-2. Download `tLTHUGPro Connect.exe` from the [Releases](../../releases) page. It can go anywhere.
+2. Download `tLTHUGPro.Connect.exe` from the [Releases](../../releases) page. It can go anywhere.
 3. Open it and click the game you want to play.
 4. **reTHAWed only:** in the online menu, set the server to **OpenSpy**.
 
