@@ -59,6 +59,12 @@ Type **`/help`** in a lobby or a game to see what you can do, like checking your
 > [!NOTE]
 > In a game, commands only work while someone else is in it.
 
+## 👀 Lobby List
+
+Click **Lobby List** to see who's online, which games are up and who's in them, for both mods. It updates every 10 seconds, and you can leave it open while you play.
+
+It only shows names, games and lobby rooms. It can't show IPs or chat, and other players don't see that you're looking.
+
 ## ⚠️ What it can't do
 
 - **Promise complete safety.** We've fixed the problems we know about, but these are old games and there may be others.

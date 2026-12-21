@@ -3,13 +3,16 @@
  *
  * Lets the player pick THUG Pro or reTHAWed, puts the redirect DLL
  * (dinput8.dll) in that game's folder, starts the game with our server, and
- * removes the DLL again once the game has closed. Nothing else on the PC is
- * changed: no hosts file, no registry. Settings live in
+ * removes the DLL again once the game has closed, then offers the games again.
+ * Nothing else on the PC is changed: no hosts file, no registry. Settings live in
  * %APPDATA%\tLTHUGProConnect\settings.ini; "Remove from PC" deletes those and
  * any DLL left behind.
  *
  * At start it asks GitHub for the number of the latest release, unless that's
  * turned off. It never downloads anything: it only offers to open the page.
+ *
+ * The Lobby List window shows who is online. It reads the server's public list
+ * (names only) while it's open.
  *
  * The DLL only redirects *.openspy.net, so in reTHAWed it takes over the
  * "OpenSpy" server option and leaves its other server options alone.
@@ -74,7 +77,6 @@ static wchar_t g_notice[MAX_PATH + 100];
 static wchar_t g_settings_dir[MAX_PATH];
 static wchar_t g_settings[MAX_PATH];
 static HANDLE g_launcher;
-static int g_cleaned;
 /* Some players keep an ASI loader as the game folder's dinput8.dll. It is
    never touched: our redirect goes in as an .asi plugin it loads instead. Known
    loaders are recognised; this setting (off by default) is for any other. */
@@ -213,7 +215,7 @@ static INT_PTR dark_colours(UINT msg, WPARAM wp)
         back = CreateSolidBrush(C_BACK);
         field = CreateSolidBrush(C_FIELD);
     }
-    if (msg == WM_CTLCOLOREDIT) {
+    if (msg == WM_CTLCOLOREDIT || msg == WM_CTLCOLORLISTBOX) {
         SetTextColor((HDC)wp, C_TEXT);
         SetBkColor((HDC)wp, C_FIELD);
         return (INT_PTR)field;
@@ -344,47 +346,59 @@ static int newer_version(const char *answer, int v[3])
     return 0;
 }
 
-/* Runs beside the windows, so nothing waits for it. Whatever goes wrong, the player isn't bothered. */
-static DWORD WINAPI look_for_new_version(LPVOID unused)
+/* Gets a page into buf, as text. Returns its length, or 0 if anything at all went wrong or it didn't fit. */
+static DWORD get_page(const wchar_t *host, INTERNET_PORT port, const wchar_t *path, DWORD flags, char *buf, DWORD room)
 {
-    static char answer[65536];
-    DWORD status = 0, size = sizeof(status), got, have = 0;
+    DWORD status = 0, size = sizeof(status), got = 0, have = 0;
     HINTERNET net, site = NULL, ask = NULL;
-    int v[3];
-    (void)unused;
+    int ok = 0;
     net = WinHttpOpen(L"tLTHUGProConnect", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                       WINHTTP_NO_PROXY_BYPASS, 0);
     if (net) {
         DWORD tls = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
         WinHttpSetOption(net, WINHTTP_OPTION_SECURE_PROTOCOLS, &tls, sizeof(tls));
         WinHttpSetTimeouts(net, 5000, 5000, 5000, 5000);
-        site = WinHttpConnect(net, UPDATE_HOST, UPDATE_PORT, 0);
+        site = WinHttpConnect(net, host, port, 0);
     }
     if (site)
-        ask = WinHttpOpenRequest(site, L"GET", L"/repos/" PROJECT L"/releases/latest", NULL, WINHTTP_NO_REFERER,
-                                 WINHTTP_DEFAULT_ACCEPT_TYPES, UPDATE_FLAGS);
+        ask = WinHttpOpenRequest(site, L"GET", path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (ask && !(flags & WINHTTP_FLAG_SECURE)) { /* our own list: only ever a plain answer */
+        DWORD off = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        WinHttpSetOption(ask, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off));
+    }
     if (ask && WinHttpSendRequest(ask, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
         WinHttpReceiveResponse(ask, NULL) &&
         WinHttpQueryHeaders(ask, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                             &status, &size, WINHTTP_NO_HEADER_INDEX) && status == 200) {
-        while (have < sizeof(answer) - 1 && WinHttpReadData(ask, answer + have, sizeof(answer) - 1 - have, &got) && got)
+        while (have < room - 1 && (ok = WinHttpReadData(ask, buf + have, room - 1 - have, &got)) != 0 && got)
             have += got;
-        answer[have] = 0;
-        if (newer_version(answer, v)) {
-            HWND w;
-            swprintf(g_newversion, 80, L"Version %d.%d.%d is out: open the download page", v[0], v[1], v[2]);
-            InterlockedExchange(&g_isnew, 1);
-            w = g_window;
-            if (w)
-                PostMessageW(w, WM_NEWVERSION, 0, 0);
-        }
+        ok = ok && !got;
     }
+    buf[have] = 0;
     if (ask)
         WinHttpCloseHandle(ask);
     if (site)
         WinHttpCloseHandle(site);
     if (net)
         WinHttpCloseHandle(net);
+    return ok ? have : 0;
+}
+
+/* Runs beside the windows, so nothing waits for it. Whatever goes wrong, the player isn't bothered. */
+static DWORD WINAPI look_for_new_version(LPVOID unused)
+{
+    static char answer[65536];
+    int v[3];
+    (void)unused;
+    if (get_page(UPDATE_HOST, UPDATE_PORT, L"/repos/" PROJECT L"/releases/latest", UPDATE_FLAGS, answer, sizeof(answer)) &&
+        newer_version(answer, v)) {
+        HWND w;
+        swprintf(g_newversion, 80, L"Version %d.%d.%d is out: open the download page", v[0], v[1], v[2]);
+        InterlockedExchange(&g_isnew, 1);
+        w = g_window;
+        if (w)
+            PostMessageW(w, WM_NEWVERSION, 0, 0);
+    }
     return 0;
 }
 
@@ -700,6 +714,317 @@ static int launch(HWND owner)
     return 1;
 }
 
+/* ---------- lobby list ---------- */
+/* Who is online and which games are up, from the server's public list (its format is explained in the
+   server's lobbylist.py). Players pick the names in it, so nothing is trusted: a list with anything in it
+   that doesn't belong there is refused whole, texts have a largest size, and they're only ever drawn as text. */
+#define LIST_PORT 28911
+#define LIST_EVERY 10000
+#define LIST_SIZE 65536
+#define LIST_LINES 1000 /* per game */
+#define LIST_TEXT 160
+#define FIELD_MAX 40    /* longest name in the list */
+#define FIELDS_MAX 9
+#define WM_GOTLIST (WM_APP + 2)
+#define C_DIM  RGB(150, 153, 160)
+#define C_GAME RGB(120, 190, 255)
+
+enum { LINE_GAME, LINE_ROOM, LINE_INFO, LINE_PLAYER };
+
+typedef struct {
+    struct {
+        int kind;
+        wchar_t text[LIST_TEXT];
+    } line[2][LIST_LINES];
+    int lines[2], online[2], games[2];
+} LOBBIES;
+
+typedef struct {
+    HWND window;
+    wchar_t server[256];
+} ASKLIST;
+
+static HWND volatile g_listwindow;
+static volatile LONG g_listopen;
+
+/* One text from the list. 0 if it holds anything but plain printable Latin-1, or is too long. */
+static int read_field(const char *from, size_t n, wchar_t out[FIELD_MAX + 1])
+{
+    size_t i;
+    if (!n || n > FIELD_MAX)
+        return 0;
+    for (i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)from[i];
+        if (c < 0x20 || (c > 0x7E && c < 0xA1) || c == 0xAD)
+            return 0;
+        out[i] = c;
+    }
+    out[n] = 0;
+    return 1;
+}
+
+static int is_number(const wchar_t *s)
+{
+    return wcscmp(s, L"?") == 0 || (s[0] >= L'0' && s[0] <= L'9' && (!s[1] || (s[1] >= L'0' && s[1] <= L'9' && !s[2])));
+}
+
+static void add_line(LOBBIES *l, int g, int kind, const wchar_t *text)
+{
+    if (l->lines[g] >= LIST_LINES)
+        return;
+    l->line[g][l->lines[g]].kind = kind;
+    wcsncpy_s(l->line[g][l->lines[g]].text, LIST_TEXT, text, _TRUNCATE);
+    l->lines[g]++;
+}
+
+/* Fills l (all zero) from the server's answer. 0 if it isn't a complete, proper list. */
+static int read_list(const char *p, const char *end, LOBBIES *l)
+{
+    static const char first[] = "tLT lobby list 1\n";
+    wchar_t f[FIELDS_MAX][FIELD_MAX + 1], s[LIST_TEXT];
+    int game = -1;      /* whose people are being read, -1 = something this version doesn't know */
+    if ((size_t)(end - p) < sizeof(first) - 1 || memcmp(p, first, sizeof(first) - 1) != 0)
+        return 0;
+    p += sizeof(first) - 1;
+    while (p < end) {
+        const char *eol = (const char *)memchr(p, '\n', end - p);
+        int n = 0;
+        if (!eol)
+            return 0;
+        while (p <= eol) {
+            const char *tab = (const char *)memchr(p, '\t', eol - p), *stop = tab ? tab : eol;
+            if (n == FIELDS_MAX || !read_field(p, stop - p, f[n]))
+                return 0;
+            n++;
+            p = stop + 1;
+        }
+        if (f[0][1])
+            return 0;
+        if (f[0][0] == L'E')
+            return n == 1 && p == end;
+        if (f[0][0] == L'P') {
+            if (n != 2)
+                return 0;
+            if (game >= 0) {
+                l->online[game]++;
+                add_line(l, game, LINE_PLAYER, f[1]);
+            }
+            continue;
+        }
+        game = n < 2 ? -1 : wcscmp(f[1], L"thugpro") == 0 ? 0 : wcscmp(f[1], L"rethawed") == 0 ? 1 : -1;
+        if (f[0][0] == L'G') {
+            if (n != 9 || !is_number(f[6]) || !is_number(f[7]))
+                return 0;
+            if (game < 0)
+                continue;
+            l->games[game]++;
+            add_line(l, game, LINE_GAME, f[3]);
+            swprintf(s, LIST_TEXT, L"%s/%s players%s, %s, %s", f[6], f[7], f[8][0] == L'1' ? L", password" : L"",
+                     f[4], f[5]);
+            add_line(l, game, LINE_INFO, s);
+        } else if (f[0][0] == L'R') {
+            if (n != 3)
+                return 0;
+            if (game < 0)
+                continue;
+            swprintf(s, LIST_TEXT, L"Lobby: %s", f[2]);
+            add_line(l, game, LINE_ROOM, s);
+        } else if (f[0][0] == L'M') {
+            if (game >= 0)
+                add_line(l, game, LINE_ROOM, L"In the menus");
+        } else {
+            game = -1;  /* from a newer server */
+        }
+    }
+    return 0;           /* cut short */
+}
+
+/* Asks for the list beside the window, which gets it with WM_GOTLIST (NULL = that didn't work). */
+static DWORD WINAPI fetch_list(LPVOID param)
+{
+    ASKLIST *a = (ASKLIST *)param;
+    HANDLE heap = GetProcessHeap();
+    char *page = (char *)HeapAlloc(heap, 0, LIST_SIZE);
+    LOBBIES *l = (LOBBIES *)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(LOBBIES));
+    DWORD n = page && l ? get_page(a->server, LIST_PORT, L"/lobbies", 0, page, LIST_SIZE) : 0;
+    if (l && (!n || !read_list(page, page + n, l))) {
+        HeapFree(heap, 0, l);
+        l = NULL;
+    }
+    if (page)
+        HeapFree(heap, 0, page);
+    if (!PostMessageW(a->window, WM_GOTLIST, 0, (LPARAM)l) && l)
+        HeapFree(heap, 0, l);
+    HeapFree(heap, 0, a);
+    return 0;
+}
+
+static void show_list(HWND dlg, const LOBBIES *l)
+{
+    int g, i;
+    for (g = 0; g < 2; g++) {
+        HWND box = GetDlgItem(dlg, IDC_LIST0 + g);
+        LRESULT top = SendMessageW(box, LB_GETTOPINDEX, 0, 0);
+        wchar_t s[80];
+        swprintf(s, 80, L"%s: %d online, %d %s", GAMES[g].name, l->online[g], l->games[g], l->games[g] == 1 ? L"game" : L"games");
+        SetDlgItemTextW(dlg, IDC_HEAD0 + g, s);
+        SendMessageW(box, WM_SETREDRAW, FALSE, 0);
+        SendMessageW(box, LB_RESETCONTENT, 0, 0);
+        for (i = 0; i < l->lines[g]; i++) {
+            LRESULT at = SendMessageW(box, LB_ADDSTRING, 0, (LPARAM)l->line[g][i].text);
+            if (at >= 0)
+                SendMessageW(box, LB_SETITEMDATA, at, l->line[g][i].kind);
+        }
+        SendMessageW(box, LB_SETTOPINDEX, top, 0); /* stay where the player had scrolled to */
+        SendMessageW(box, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(box, NULL, TRUE);
+    }
+}
+
+static void draw_line(const DRAWITEMSTRUCT *d, HFONT bold)
+{
+    wchar_t s[LIST_TEXT];
+    RECT r = d->rcItem;
+    HGDIOBJ old = NULL;
+    HBRUSH back = CreateSolidBrush(C_FIELD);
+    int kind = (int)d->itemData;
+    FillRect(d->hDC, &r, back);
+    DeleteObject(back);
+    if (d->itemID == (UINT)-1 || SendMessageW(d->hwndItem, LB_GETTEXTLEN, d->itemID, 0) >= LIST_TEXT ||
+        SendMessageW(d->hwndItem, LB_GETTEXT, d->itemID, (LPARAM)s) < 0)
+        return;
+    if (kind == LINE_GAME || kind == LINE_ROOM)
+        old = SelectObject(d->hDC, bold);
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, kind == LINE_GAME ? C_GAME : kind == LINE_INFO ? C_DIM : C_TEXT);
+    r.left += (r.bottom - r.top) * (kind == LINE_PLAYER ? 5 : 2) / 6;
+    r.right -= 4;
+    DrawTextW(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    if (old)
+        SelectObject(d->hDC, old);
+}
+
+static INT_PTR CALLBACK list_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
+{
+    static LOBBIES *shown;      /* only one such window at a time */
+    static HFONT bold;
+    static int asking;
+    static wchar_t server[256];
+    INT_PTR brush = dark_colours(msg, wp);
+    if (brush)
+        return brush;
+    switch (msg) {
+    case WM_INITDIALOG: {
+        LOGFONTW f;
+        HFONT font = (HFONT)SendMessageW(dlg, WM_GETFONT, 0, 0);
+        RECT r = {0, 0, 0, 10};
+        int g;
+        wcscpy_s(server, 256, (const wchar_t *)lp);
+        HeapFree(GetProcessHeap(), 0, (void *)lp);
+        dress(dlg);
+        GetObjectW(font, sizeof(f), &f);
+        f.lfWeight = FW_SEMIBOLD;
+        bold = CreateFontIndirectW(&f);
+        MapDialogRect(dlg, &r);
+        for (g = 0; g < 2; g++) {
+            SendDlgItemMessageW(dlg, IDC_LIST0 + g, LB_SETITEMHEIGHT, 0, r.bottom);
+            SendDlgItemMessageW(dlg, IDC_HEAD0 + g, WM_SETFONT, (WPARAM)bold, TRUE);
+        }
+        shown = NULL;
+        asking = 0;
+        g_listwindow = dlg;
+        SetTimer(dlg, 1, LIST_EVERY, NULL);
+        SendMessageW(dlg, WM_TIMER, 1, 0);
+        return TRUE;
+    }
+    case WM_TIMER:
+        if (!asking) {
+            ASKLIST *a = (ASKLIST *)HeapAlloc(GetProcessHeap(), 0, sizeof(ASKLIST));
+            HANDLE t = NULL;
+            if (a) {
+                a->window = dlg;
+                wcscpy_s(a->server, 256, server);
+                t = CreateThread(NULL, 0, fetch_list, a, 0, NULL);
+            }
+            if (t) {
+                CloseHandle(t);
+                asking = 1;
+            } else if (a) {
+                HeapFree(GetProcessHeap(), 0, a);
+            }
+        }
+        return TRUE;
+    case WM_GOTLIST: {
+        LOBBIES *l = (LOBBIES *)lp;
+        asking = 0;
+        if (!l) {
+            SetDlgItemTextW(dlg, IDC_LISTSTATUS, shown ? L"Can't get the list right now, so this may be out of date. Trying again..."
+                                                       : L"Can't get the list right now. Trying again...");
+            return TRUE;
+        }
+        if (!shown || memcmp(shown, l, sizeof(LOBBIES)) != 0)
+            show_list(dlg, l);
+        SetDlgItemTextW(dlg, IDC_LISTSTATUS, L"Updates every 10 seconds.");
+        if (shown)
+            HeapFree(GetProcessHeap(), 0, shown);
+        shown = l;
+        return TRUE;
+    }
+    case WM_DRAWITEM:
+        draw_line((const DRAWITEMSTRUCT *)lp, bold);
+        return TRUE;
+    case WM_DESTROY:
+        g_listwindow = NULL;
+        KillTimer(dlg, 1);
+        if (shown)
+            HeapFree(GetProcessHeap(), 0, shown);
+        shown = NULL;
+        DeleteObject(bold);
+        return FALSE;
+    case WM_COMMAND:
+        if (LOWORD(wp) == IDCANCEL) {
+            EndDialog(dlg, 0);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/* The list has a thread of its own, so it keeps working whatever the other windows are doing. */
+static DWORD WINAPI list_thread(LPVOID server)
+{
+    DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_LIST), NULL, list_proc, (LPARAM)server);
+    InterlockedExchange(&g_listopen, 0);
+    return 0;
+}
+
+static void open_list(void)
+{
+    HWND w = g_listwindow;
+    wchar_t *server;
+    HANDLE t = NULL;
+    if (InterlockedCompareExchange(&g_listopen, 1, 0) != 0) {
+        if (w) { /* already open */
+            if (IsIconic(w))
+                ShowWindow(w, SW_RESTORE);
+            SetForegroundWindow(w);
+        }
+        return;
+    }
+    server = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, sizeof(g_server));
+    if (server) {
+        memcpy(server, g_server, sizeof(g_server));
+        t = CreateThread(NULL, 0, list_thread, server, 0, NULL);
+    }
+    if (t) {
+        CloseHandle(t);
+    } else {
+        if (server)
+            HeapFree(GetProcessHeap(), 0, server);
+        InterlockedExchange(&g_listopen, 0);
+    }
+}
+
 /* ---------- game choice ---------- */
 static int shift_down(void)
 {
@@ -730,6 +1055,9 @@ static INT_PTR CALLBACK choose_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_NEWVERSION:
             open_release_page(dlg);
             return TRUE;
+        case IDC_LOBBIES:
+            open_list();
+            return TRUE;
         case IDC_THUGPRO:
             g_change |= shift_down();
             EndDialog(dlg, 0);
@@ -747,6 +1075,7 @@ static INT_PTR CALLBACK choose_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 /* ---------- window shown while playing ---------- */
+/* Ends with IDRETRY when the game has closed (back to the menu), or IDOK when the player closes the window. */
 #define TIMER_ID 1
 
 static int still_playing(void)
@@ -755,21 +1084,19 @@ static int still_playing(void)
     return (g_launcher && WaitForSingleObject(g_launcher, 0) == WAIT_TIMEOUT) || game_running();
 }
 
-static void finish(HWND dlg)
+/* The game has closed: clean up, and close this window with the given result. */
+static void finish(HWND dlg, INT_PTR result)
 {
     wchar_t s[300];
-    int ok;
     KillTimer(dlg, TIMER_ID);
-    ok = remove_dll(g_gamedir);
-    g_cleaned = ok;
-    if (ok)
-        swprintf(s, 300, L"%s has closed and everything is cleaned up.\n\nYou can close this window.", g_game->name);
-    else
+    if (!remove_dll(g_gamedir)) {
         swprintf(s, 300,
                  L"%s has closed, but the redirect file couldn't be removed. It does nothing on its own and "
-                 L"will be cleaned up next time.\n\nYou can close this window.",
+                 L"will be cleaned up next time.",
                  g_game->name);
-    SetDlgItemTextW(dlg, IDC_RUNSTATUS, s);
+        box(dlg, s, MB_ICONWARNING);
+    }
+    EndDialog(dlg, result);
 }
 
 static INT_PTR CALLBACK run_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -799,24 +1126,28 @@ static INT_PTR CALLBACK run_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         return FALSE;
     case WM_TIMER:
         if (!still_playing())
-            finish(dlg);
+            finish(dlg, IDRETRY);
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_NEWVERSION)
             open_release_page(dlg);
         if (LOWORD(wp) == IDCANCEL || LOWORD(wp) == IDOK) {
-            if (!g_cleaned && still_playing()) {
+            KillTimer(dlg, TIMER_ID); /* the game may close while the question is open */
+            if (still_playing()) {
                 swprintf(s, 500,
                          L"%s is still open, so the redirect file won't be deleted from your game "
                          L"folder. It does nothing on its own, and " APPNAME L" removes it next time.\n\n"
                          L"Close anyway?",
                          g_game->name);
-                if (box(dlg, s, MB_YESNO | MB_ICONWARNING) != IDYES)
+                if (box(dlg, s, MB_YESNO | MB_ICONWARNING) != IDYES) {
+                    SetTimer(dlg, TIMER_ID, 2000, NULL);
                     return TRUE;
+                }
             }
-            if (!g_cleaned && !still_playing())
-                finish(dlg);
-            EndDialog(dlg, IDOK);
+            if (still_playing())
+                EndDialog(dlg, IDOK);
+            else
+                finish(dlg, IDOK);
         }
         return TRUE;
     }
@@ -978,33 +1309,41 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmdline, int show)
             CloseHandle(t);
     }
 
-    choice = DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_CHOOSE), NULL, choose_proc, last_game());
-    if (choice != 0 && choice != 1)
-        return 0;
-    g_game = &GAMES[choice];
-    load_gamedir();
-
-    /* Straight to the game when the server answers and the game is found.
-       Hold Shift while starting, or while clicking the game, to change the server or folder instead. */
-    if (!(!g_change && valid_gamedir(g_gamedir) && server_alive(g_server))) {
-        if (!g_change && valid_gamedir(g_gamedir))
-            swprintf(g_notice, MAX_PATH + 100, L"Can't reach %s. Check your internet, or enter another server.\n", g_server);
-        if (DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_MAIN), NULL, dlg_proc, 0) != IDOK)
+    for (;;) { /* back to the menu each time the game has closed */
+        choice = DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_CHOOSE), NULL, choose_proc, last_game());
+        if (choice != 0 && choice != 1)
             return 0;
+        g_game = &GAMES[choice];
+        load_gamedir();
+
+        /* Straight to the game when the server answers and the game is found.
+           Hold Shift while starting, or while clicking the game, to change the server or folder instead. */
+        if (!(!g_change && valid_gamedir(g_gamedir) && server_alive(g_server))) {
+            if (!g_change && valid_gamedir(g_gamedir))
+                swprintf(g_notice, MAX_PATH + 100, L"Can't reach %s. Check your internet, or enter another server.\n", g_server);
+            if (DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_MAIN), NULL, dlg_proc, 0) != IDOK)
+                return 0;
+        }
+        save_settings();
+        if (game_running()) {
+            swprintf(msg, 200, L"%s is already running. Close it, then use tLTHUGPro Connect to start it.", g_game->name);
+            box(NULL, msg, MB_ICONWARNING);
+            return 0;
+        }
+        if (!install_dll(NULL))
+            return 1;
+        if (!launch(NULL)) {
+            remove_dll(g_gamedir);
+            return 1;
+        }
+        choice = DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_RUNNING), NULL, run_proc, 0);
+        CloseHandle(g_launcher);
+        g_launcher = NULL;
+        if (choice != IDRETRY)
+            break;
+        g_change = 0;
+        g_notice[0] = 0;
     }
-    save_settings();
-    if (game_running()) {
-        swprintf(msg, 200, L"%s is already running. Close it, then use tLTHUGPro Connect to start it.", g_game->name);
-        box(NULL, msg, MB_ICONWARNING);
-        return 0;
-    }
-    if (!install_dll(NULL))
-        return 1;
-    if (!launch(NULL)) {
-        remove_dll(g_gamedir);
-        return 1;
-    }
-    DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_RUNNING), NULL, run_proc, 0);
     CloseHandle(once);
     return 0;
 }
