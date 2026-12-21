@@ -402,8 +402,8 @@ static DWORD WINAPI look_for_new_version(LPVOID unused)
     return 0;
 }
 
-/* Shows the button once there is something to show. The main menu is made taller for it. */
-static void show_new_version(HWND dlg, int grow)
+/* Shows the button once there is something to show. The window is made taller for it. */
+static void show_new_version(HWND dlg)
 {
     HWND b = GetDlgItem(dlg, IDC_NEWVERSION);
     RECT r = {0, 0, 0, 24}, w;
@@ -411,11 +411,9 @@ static void show_new_version(HWND dlg, int grow)
         return;
     SetWindowTextW(b, g_newversion);
     ShowWindow(b, SW_SHOWNA);
-    if (grow) {
-        MapDialogRect(dlg, &r);
-        GetWindowRect(dlg, &w);
-        SetWindowPos(dlg, NULL, 0, 0, w.right - w.left, w.bottom - w.top + r.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
+    MapDialogRect(dlg, &r);
+    GetWindowRect(dlg, &w);
+    SetWindowPos(dlg, NULL, 0, 0, w.right - w.left, w.bottom - w.top + r.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static void open_release_page(HWND dlg)
@@ -1042,10 +1040,10 @@ static INT_PTR CALLBACK choose_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetFocus(GetDlgItem(dlg, lp == 1 ? IDC_RETHAWED : IDC_THUGPRO));
         SendMessageW(dlg, DM_SETDEFID, lp == 1 ? IDC_RETHAWED : IDC_THUGPRO, 0);
         g_window = dlg;
-        show_new_version(dlg, 1);
+        show_new_version(dlg);
         return FALSE; /* focus set above */
     case WM_NEWVERSION:
-        show_new_version(dlg, 1);
+        show_new_version(dlg);
         return TRUE;
     case WM_DESTROY:
         g_window = NULL;
@@ -1116,10 +1114,10 @@ static INT_PTR CALLBACK run_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetDlgItemTextW(dlg, IDC_RUNSTATUS, s);
         SetTimer(dlg, TIMER_ID, 2000, NULL);
         g_window = dlg;
-        show_new_version(dlg, 0);
+        show_new_version(dlg);
         return TRUE;
     case WM_NEWVERSION:
-        show_new_version(dlg, 0);
+        show_new_version(dlg);
         return TRUE;
     case WM_DESTROY:
         g_window = NULL;
@@ -1131,6 +1129,8 @@ static INT_PTR CALLBACK run_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_NEWVERSION)
             open_release_page(dlg);
+        if (LOWORD(wp) == IDC_LOBBIES)
+            open_list();
         if (LOWORD(wp) == IDCANCEL || LOWORD(wp) == IDOK) {
             KillTimer(dlg, TIMER_ID); /* the game may close while the question is open */
             if (still_playing()) {

@@ -26,5 +26,5 @@
 #define IDC_LISTSTATUS 1019
 
 /* This version. Change both lines, and tag the release on GitHub the same way ("v1.0.0"). */
-#define VERSION_NUMBERS 1,1,0,0
-#define VERSION_TEXT "1.1.0"
+#define VERSION_NUMBERS 1,1,1,0
+#define VERSION_TEXT "1.1.1"
